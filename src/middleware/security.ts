@@ -4,9 +4,21 @@ import { RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
 
 const DEFAULT_ALLOWED_ORIGIN = 'http://localhost:5173';
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN ?? DEFAULT_ALLOWED_ORIGIN)
+
+function normalizeOrigin(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed;
+  }
+}
+
+const allowedOriginsRaw = process.env.ALLOWED_ORIGINS ?? process.env.ALLOWED_ORIGIN ?? DEFAULT_ALLOWED_ORIGIN;
+const ALLOWED_ORIGINS = allowedOriginsRaw
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => normalizeOrigin(origin))
   .filter(Boolean);
 
 export function isOriginAllowed(origin?: string): boolean {
@@ -14,7 +26,7 @@ export function isOriginAllowed(origin?: string): boolean {
     return process.env.NODE_ENV === 'development';
   }
 
-  return ALLOWED_ORIGINS.includes(origin);
+  return ALLOWED_ORIGINS.includes(normalizeOrigin(origin));
 }
 
 export const helmetMiddleware = helmet({
@@ -32,7 +44,7 @@ export const corsMiddleware = cors({
       cb(new Error('Not allowed by CORS'));
     }
   },
-  methods: ['GET'],
+  methods: ['GET', 'OPTIONS'],
   allowedHeaders: ['Content-Type'],
 });
 
